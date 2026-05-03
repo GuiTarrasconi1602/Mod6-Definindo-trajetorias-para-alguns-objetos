@@ -11,6 +11,9 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 #include "Camera.h"
+#include "Trajectory.h"
+
+Trajectory trajectory;
 
 using namespace glm;
 using namespace std;
@@ -38,6 +41,11 @@ void key_control(GLFWwindow *window, int key, int scancode, int action, int mode
 		if (key == GLFW_KEY_D) position.x += 0.1f;
 		if (key == GLFW_KEY_LEFT_BRACKET) scaleFactor -= 0.1f;
 		if (key == GLFW_KEY_RIGHT_BRACKET) scaleFactor += 0.1f;
+		
+		if (key == GLFW_KEY_1) trajectory.addPoint(vec3(0.0f, 0.0f, 0.0f));
+		if (key == GLFW_KEY_2) trajectory.addPoint(vec3(2.0f, 0.0f, 0.0f));
+		if (key == GLFW_KEY_3) trajectory.addPoint(vec3(2.0f, 2.0f, 0.0f));
+		if (key == GLFW_KEY_4) trajectory.addPoint(vec3(0.0f, 2.0f, 0.0f));
 	}
 }
 
@@ -309,9 +317,9 @@ int main()
 	glfwInit();
 	
 
-	GLFWwindow *window = glfwCreateWindow(800, 600, "Adicionando uma camera em primeira pessoa - Guilherme Tarrasconi", NULL, NULL);
+	GLFWwindow *window = glfwCreateWindow(800, 600, "Definindo trajetorias para alguns objetos - Guilherme Tarrasconi", NULL, NULL);
 	glfwMakeContextCurrent(window);
-	//glfwSetKeyCallback(window, key_control);
+	glfwSetKeyCallback(window, key_control);
 	gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
 
 	glfwSetCursorPosCallback(window, mouse_callback);
@@ -383,6 +391,10 @@ int main()
 
 	glUniform1i(glGetUniformLocation(shader, "texture1"), 0);
 
+	trajectory.addPoint(vec3(0.0f, 0.0f, 0.0f));
+	trajectory.addPoint(vec3(2.0f, 0.0f, 0.0f));
+	trajectory.addPoint(vec3(2.0f, 2.0f, 0.0f));
+	trajectory.addPoint(vec3(0.0f, 2.0f, 0.0f));
 
 	while (!glfwWindowShouldClose(window))
 	{
@@ -390,26 +402,24 @@ int main()
 		deltaTime = currentFrame - lastFrame;
 		lastFrame = currentFrame;
 
+		trajectory.update(deltaTime);
+
 		glfwPollEvents();
 
 		camera.ProcessKeyboard(window, deltaTime);
 
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-		// VIEW
 		mat4 view = camera.GetViewMatrix();
 		glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, value_ptr(view));
 
-		// PROJECTION (zoom)
 		mat4 projection = perspective(radians(camera.Fov), 800.0f/600.0f, 0.1f, 100.0f);
 		glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, value_ptr(projection));
 
-		// VIEW POS (luz especular)
 		glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1, value_ptr(camera.Position));
 
-		// MODEL
 		mat4 model = mat4(1.0f);
-		model = translate(model, position);
+		model = translate(model, trajectory.currentPosition);		
 		model = scale(model, vec3(scaleFactor));
 
 		glUniformMatrix4fv(glGetUniformLocation(shader,"model"),1,GL_FALSE,value_ptr(model));
@@ -418,6 +428,9 @@ int main()
 		glBindTexture(GL_TEXTURE_2D, texture);
 
 		glDrawArrays(GL_TRIANGLES, 0, vertices.size());
+
+		cout << "Pontos: " << trajectory.points.size() << endl;
+		cout << "Pos: " << trajectory.currentPosition.x << endl;
 
 		glfwSwapBuffers(window);
 	}
